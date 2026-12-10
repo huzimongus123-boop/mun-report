@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUN Delegation Report Builder</title>
+<style>
+  :root { --ink:#1b2430; --muted:#5b6675; --line:#dfe3ea; --bg:#f6f7f9; --card:#fff; --accent:#1f4e79; --accent2:#0f2c47; --warn:#fff4dc; --warnink:#7a5200; --ok:#e9f5ee; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif; color:var(--ink); background:var(--bg); line-height:1.6; }
+  header { background:var(--accent2); color:#fff; padding:28px 20px; }
+  header h1 { margin:0; font-size:clamp(1.4rem,4vw,2rem); font-family: Georgia, "Times New Roman", serif; font-weight:600; }
+  header p { margin:6px 0 0; opacity:.85; max-width:720px; }
+  main { max-width:960px; margin:0 auto; padding:20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:22px; margin-bottom:20px; }
+  h2.step { font-size:1.1rem; margin:0 0 14px; color:var(--accent2); }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px 18px; }
+  .full { grid-column:1 / -1; }
+  label { display:block; font-weight:600; font-size:.92rem; margin-bottom:4px; }
+  label small { font-weight:400; color:var(--muted); }
+  input, textarea { width:100%; font:inherit; font-size:1rem; padding:10px 12px; border:1px solid #c6ccd6; border-radius:8px; background:#fff; color:var(--ink); }
+  input:focus, textarea:focus { outline:2px solid #9cc0e4; border-color:var(--accent); }
+  textarea { min-height:90px; resize:vertical; }
+  .hint { font-size:.82rem; color:var(--muted); margin-top:4px; }
+  .extra-row { display:grid; grid-template-columns:1fr 1.4fr auto; gap:8px; margin-bottom:8px; }
+  button { font:inherit; cursor:pointer; border-radius:8px; border:1px solid var(--accent); padding:10px 16px; background:#fff; color:var(--accent); font-weight:600; }
+  button:hover { background:#eef4fb; }
+  button.primary { background:var(--accent); color:#fff; }
+  button.primary:hover { background:var(--accent2); }
+  button.ghost { border-color:#c6ccd6; color:var(--muted); }
+  .actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:16px; }
+  .error { color:#a12622; font-weight:600; display:none; margin-top:10px; }
+  /* Loading */
+  #loading { position:fixed; inset:0; background:rgba(246,247,249,.94); display:none; align-items:center; justify-content:center; flex-direction:column; z-index:50; text-align:center; padding:20px; }
+  #loading.show { display:flex; }
+  .spinner { width:46px; height:46px; border:4px solid #d6e2ef; border-top-color:var(--accent); border-radius:50%; animation:spin 0.9s linear infinite; margin-bottom:18px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  #loadStep { font-weight:600; color:var(--accent2); }
+  /* Report */
+  #report { display:none; }
+  #report.show { display:block; }
+  .report-head { border-bottom:3px solid var(--accent2); padding-bottom:12px; margin-bottom:6px; }
+  .report-head h2 { font-family: Georgia, "Times New Roman", serif; margin:0 0 6px; font-size:1.5rem; color:var(--accent2); }
+  .meta { font-size:.92rem; color:var(--muted); display:grid; grid-template-columns:auto 1fr; gap:2px 12px; }
+  .meta b { color:var(--ink); }
+  .notice { background:var(--ok); border-left:4px solid #3c8b5c; padding:12px 14px; border-radius:6px; margin:16px 0; font-size:.94rem; }
+  .sec { border-top:1px solid var(--line); padding-top:16px; margin-top:16px; }
+  .sec-head { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  .sec h3 { margin:0; font-size:1.15rem; color:var(--accent2); font-family: Georgia, "Times New Roman", serif; }
+  .sec-num { color:var(--muted); font-weight:600; margin-right:6px; }
+  .flag { background:var(--warn); color:var(--warnink); border-radius:6px; padding:8px 12px; font-size:.9rem; margin:10px 0 0; border-left:4px solid #e0a92e; }
+  .sec p, .sec li { font-size:1rem; }
+  .sec ul { padding-left:20px; }
+  .sec li { margin-bottom:8px; }
+  .poi { background:#f8fafc; border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:10px; }
+  .poi .q { font-weight:600; margin:0 0 6px; }
+  .poi .a { margin:0; color:#33404f; }
+  .poi .a::before { content:"Defense: "; font-weight:600; color:var(--accent); }
+  .speech p { font-size:1.05rem; text-indent:0; }
+  .wc { font-size:.88rem; color:var(--muted); margin-top:8px; }
+  .wc.bad { color:#a12622; font-weight:600; }
+  .refs ol { padding-left:22px; }
+  .refs li { margin-bottom:8px; font-size:.95rem; }
+  .refs a { color:var(--accent); word-break:break-word; }
+  .copybtn { padding:5px 10px; font-size:.82rem; }
+  .copied { color:#3c8b5c; font-size:.85rem; margin-left:6px; display:none; }
+  .no-print-note { font-size:.85rem; color:var(--muted); }
+  @media (max-width:640px) {
+    .grid { grid-template-columns:1fr; }
+    .extra-row { grid-template-columns:1fr; }
+    .card { padding:16px; }
+    .actions button { flex:1 1 100%; }
+  }
+  @media print {
+    body { background:#fff; }
+    header, .no-print, #loading { display:none !important; }
+    main { padding:0; max-width:none; }
+    .card { border:none; padding:0; margin:0; }
+    #report { display:block !important; }
+    .copybtn { display:none !important; }
+    .sec, .poi, .notice, .flag { break-inside:avoid; }
+    a { color:#000; text-decoration:none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>MUN Delegation Report Builder</h1>
+  <p>Enter your conference details and receive a sourced briefing: stance, events, strengths, weaknesses, POIs with defenses, a 1:30 speech, and references.</p>
+</header>
+
+<main>
+  <form id="form" class="card no-print" novalidate>
+    <h2 class="step">1. Conference details</h2>
+    <div class="grid">
+      <div>
+        <label for="conference">Conference name <small>(optional)</small></label>
+        <input id="conference" name="conference" placeholder="e.g. BMUN 2027" autocomplete="off">
+      </div>
+      <div>
+        <label for="country">Delegation country <span style="color:#a12622">*</span></label>
+        <input id="country" name="country" placeholder="e.g. Kenya" autocomplete="off" required>
+      </div>
+      <div>
+        <label for="committee">Committee <span style="color:#a12622">*</span></label>
+        <input id="committee" name="committee" placeholder="e.g. Second Committee (Economic and Financial)" autocomplete="off" required>
+      </div>
+      <div>
+        <label for="topic">Agenda topic <span style="color:#a12622">*</span></label>
+        <input id="topic" name="topic" placeholder="e.g. Climate finance and loss and damage" autocomplete="off" required>
+      </div>
+      <div class="full">
+        <label for="notes">Position paper notes <small>(optional)</small></label>
+        <textarea id="notes" name="notes" placeholder="Paste key points from your position paper, instructions from your chair, or positions you must hold."></textarea>
+        <div class="hint">The more specific your notes, the more the report reflects your delegation's own line.</div>
+      </div>
+    </div>
+
+    <h2 class="step" style="margin-top:22px">2. Additional fields <small style="font-weight:400;color:var(--muted)">(optional)</small></h2>
+    <div id="extras"></div>
+    <button type="button" id="addExtra" class="ghost">+ Add a field</button>
+    <div class="hint">For example: Position (Chair, Co-chair), Session date, Bloc alignment, or Chair's name.</div>
+
+    <div class="actions">
+      <button type="submit" class="primary">Generate report</button>
+      <button type="button" id="reset" class="ghost">Clear form</button>
+    </div>
+    <div id="error" class="error" role="alert">Please fill in the country, committee and agenda topic.</div>
+  </form>
+
+  <section id="report" aria-live="polite"></section>
+</main>
+
+<div id="loading" role="status" aria-live="polite">
+  <div class="spinner"></div>
+  <div id="loadStep">Reading the agenda...</div>
+  <div class="hint" style="margin-top:8px">Assembling sourced sections. This takes a few seconds.</div>
+</div>
+
+<script src="gen.js"></script>
+<script src="live.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const form = $('form');
+  let current = null;
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /* Additional fields */
+  function addExtra(k = '', v = '') {
+    const row = document.createElement('div');
+    row.className = 'extra-row';
+    row.innerHTML = `<input aria-label="Field name" placeholder="Field name" value="${esc(k)}">
+      <input aria-label="Field value" placeholder="Value" value="${esc(v)}">
+      <button type="button" class="ghost" aria-label="Remove field">Remove</button>`;
+    row.querySelector('button').onclick = () => row.remove();
+    $('extras').appendChild(row);
+  }
+  $('addExtra').onclick = () => addExtra();
+
+  function readInput() {
+    const val = (id) => $(id).value.trim();
+    const extras = [...$('extras').querySelectorAll('.extra-row')].map(r => {
+      const [a, b] = r.querySelectorAll('input');
+      return { k: a.value.trim(), v: b.value.trim() };
+    });
+    return { conference: val('conference'), country: val('country'), committee: val('committee'), topic: val('topic'), notes: val('notes'), extras };
+  }
+
+  /* Save/restore so a refresh does not lose the form */
+  const KEY = 'mun-report-form';
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(readInput())); } catch (e) {} }
+  function restore() {
+    try {
+      const d = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (!d) return;
+      ['conference', 'country', 'committee', 'topic', 'notes'].forEach(k => $(k).value = d[k] || '');
+      (d.extras || []).forEach(e => addExtra(e.k, e.v));
+    } catch (e) {}
+  }
+  form.addEventListener('input', save);
+  restore();
+
+  $('reset').onclick = () => {
+    form.reset(); $('extras').innerHTML = ''; localStorage.removeItem(KEY);
+    $('report').classList.remove('show'); $('report').innerHTML = ''; current = null;
+  };
+
+  /* Submit with loading state */
+  const steps = ['Reading the agenda...', 'Matching the topic to UN sources...', 'Drafting stance and events...', 'Writing POIs and defenses...', 'Timing the 1:30 speech...', 'Formatting references...'];
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = readInput();
+    const ok = input.country && input.committee && input.topic;
+    $('error').style.display = ok ? 'none' : 'block';
+    if (!ok) { (input.country ? (input.committee ? $('topic') : $('committee')) : $('country')).focus(); return; }
+    save();
+    const loading = $('loading');
+    loading.classList.add('show');
+    let i = 0;
+    $('loadStep').textContent = steps[0];
+    const timer = setInterval(() => { i = (i + 1) % steps.length; $('loadStep').textContent = steps[i]; }, 450);
+    const built = generateReport(input);
+    Promise.all([fetchLiveNews(input), new Promise(r => setTimeout(r, 2600))]).then(([live]) => {
+      clearInterval(timer);
+      attachLive(built, live);
+      current = built;
+      render(current);
+      loading.classList.remove('show');
+      $('report').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+
+  /* Rendering */
+  function sectionText(s) {
+    if (s.paras) return s.paras.join('\n\n');
+    if (s.bullets) return s.bullets.map(b => '- ' + b).join('\n') + (s.live ? '\n\n' + liveText(s.live) : '');
+    if (s.pois) return s.pois.map((p, i) => `POI ${i + 1}: ${p.q}\nDefense: ${p.a}`).join('\n\n');
+    if (s.speechParas) return s.speechParas.join('\n\n');
+    if (s.refs) return s.refs.map(r => `[${r.n}] ${r.publisher}. ${r.title}. ${r.url}`).join('\n');
+    return '';
+  }
+
+  function render(r) {
+    const m = r.meta;
+    const flagged = r.sections.filter(s => s.flag).length;
+    const extrasHtml = m.extras.map(e => `<div><b>${esc(e.k)}:</b></div><div>${esc(e.v)}</div>`).join('');
+    let html = `
+      <div class="card">
+        <div class="report-head">
+          <h2>Delegation Report: ${esc(m.country)}</h2>
+          <div class="meta">
+            ${m.conference ? `<b>Conference</b><div>${esc(m.conference)}</div>` : ''}
+            <b>Committee</b><div>${esc(m.committee)}</div>
+            <b>Agenda topic</b><div>${esc(m.topic)}</div>
+            ${extrasHtml}
+            <b>Generated</b><div>${esc(m.generated)}</div>
+          </div>
+        </div>
+        <div class="notice">
+          <b>Sources accessed: ${esc(m.accessed)}.</b>
+          Reference list compiled from a curated library of UN resolutions, treaties, official reports and think-tank data. Links are to official pages but were not re-read on this date: open each one and confirm any figure against the live document before citing it in committee.
+          ${flagged ? `<br><br><b>Verification flags:</b> ${flagged} section(s) carry a yellow flag. Check those before relying on them.` : ''}
+          ${m.generic ? '<br><br><b>Limited sources:</b> no dedicated topic module matched this agenda. Treat every section as a starting point and verify it.' : ''}
+        </div>`;
+
+    r.sections.forEach((s, idx) => {
+      const n = idx + 1;
+      let body = '';
+      if (s.paras) body = s.paras.map(p => `<p>${esc(p)}</p>`).join('');
+      if (s.bullets) body = `<ul>${s.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>`;
+      if (s.live) body += renderLive(s.live);
+      if (s.pois) body = s.pois.map((p, i) => `<div class="poi"><p class="q">POI ${i + 1}: ${esc(p.q)}</p><p class="a">${esc(p.a)}</p></div>`).join('');
+      if (s.speechParas) {
+        body = `<div class="speech">${s.speechParas.map(p => `<p>${esc(p)}</p>`).join('')}</div>
+          <div class="wc ${s.wordCount < 200 || s.wordCount > 230 ? 'bad' : ''}">${s.wordCount} words. At a measured pace of about 150 words per minute this runs about 1 minute 30 seconds. Target: 200 to 230 words.</div>`;
+      }
+      if (s.refs) {
+        body = `<div class="refs"><ol>${s.refs.map(x => `<li>${esc(x.publisher)}. <i>${esc(x.title)}</i>. Compiled ${esc(m.accessed)}. <a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.url)}</a></li>`).join('')}</ol>
+          ${s.refs.length ? '' : '<p>No sources were cited.</p>'}</div>`;
+      }
+      html += `
+        <div class="sec" data-idx="${idx}">
+          <div class="sec-head">
+            <h3><span class="sec-num">${n}.</span>${esc(s.title)}</h3>
+            <button type="button" class="copybtn ghost" data-copy="${idx}">Copy section</button>
+            <span class="copied" id="copied-${idx}">Copied</span>
+          </div>
+          ${s.flag ? `<div class="flag"><b>Verify:</b> ${esc(s.flag)}</div>` : ''}
+          ${body}
+        </div>`;
+    });
+
+    html += `
+        <div class="actions no-print" style="margin-top:22px;border-top:1px solid var(--line);padding-top:16px">
+          <button type="button" class="primary" id="copyAll">Copy full report</button>
+          <button type="button" id="pdf">Download PDF</button>
+          <button type="button" id="word">Download Word (.doc)</button>
+        </div>
+        <p class="no-print-note">PDF: choose "Save as PDF" as the destination in the print dialog.</p>
+      </div>`;
+
+    $('report').innerHTML = html;
+    $('report').classList.add('show');
+
+    $('report').querySelectorAll('[data-copy]').forEach(b => b.onclick = () => {
+      const idx = b.dataset.copy;
+      const s = r.sections[idx];
+      copy(`${s.title}\n\n${sectionText(s)}`).then(() => flash('copied-' + idx));
+    });
+    $('copyAll').onclick = () => copy(plainReport(r)).then(() => { $('copyAll').textContent = 'Copied'; setTimeout(() => $('copyAll').textContent = 'Copy full report', 1500); });
+    $('pdf').onclick = () => window.print();
+    $('word').onclick = () => downloadWord(r);
+  }
+
+  function plainReport(r) {
+    const m = r.meta;
+    const head = [`DELEGATION REPORT: ${m.country}`, m.conference && `Conference: ${m.conference}`, `Committee: ${m.committee}`, `Agenda topic: ${m.topic}`, ...m.extras.map(e => `${e.k}: ${e.v}`), `Sources accessed: ${m.accessed}`].filter(Boolean).join('\n');
+    return head + '\n\n' + r.sections.map((s, i) => `${i + 1}. ${s.title.toUpperCase()}\n${s.flag ? '[VERIFY] ' + s.flag + '\n' : ''}${sectionText(s)}`).join('\n\n');
+  }
+
+  function copy(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+    document.execCommand('copy'); t.remove(); return Promise.resolve();
+  }
+  function flash(id) { const el = $(id); el.style.display = 'inline'; setTimeout(() => el.style.display = 'none', 1400); }
+
+  function downloadWord(r) {
+    const m = r.meta;
+    let body = `<h1 style="font-family:Georgia;font-size:20pt">Delegation Report: ${esc(m.country)}</h1>
+      <p><b>Conference:</b> ${esc(m.conference || '-')}<br><b>Committee:</b> ${esc(m.committee)}<br><b>Agenda topic:</b> ${esc(m.topic)}<br>${m.extras.map(e => `<b>${esc(e.k)}:</b> ${esc(e.v)}<br>`).join('')}<b>Sources accessed:</b> ${esc(m.accessed)}</p>
+      <p style="border:1px solid #888;padding:8px"><b>Note:</b> Built from a curated library of UN and official sources. Verify flagged sections and confirm figures against live documents before citing.</p>`;
+    r.sections.forEach((s, i) => {
+      body += `<h2 style="font-family:Georgia;color:#0f2c47">${i + 1}. ${esc(s.title)}</h2>`;
+      if (s.flag) body += `<p style="background:#fff4dc;padding:6px"><b>Verify:</b> ${esc(s.flag)}</p>`;
+      if (s.paras) body += s.paras.map(p => `<p>${esc(p)}</p>`).join('');
+      if (s.bullets) body += `<ul>${s.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>`;
+      if (s.live) body += renderLive(s.live);
+      if (s.pois) body += s.pois.map((p, k) => `<p><b>POI ${k + 1}:</b> ${esc(p.q)}<br><b>Defense:</b> ${esc(p.a)}</p>`).join('');
+      if (s.speechParas) body += s.speechParas.map(p => `<p>${esc(p)}</p>`).join('') + `<p><i>${s.wordCount} words</i></p>`;
+      if (s.refs) body += `<ol>${s.refs.map(x => `<li>${esc(x.publisher)}. <i>${esc(x.title)}</i>. Compiled ${esc(m.accessed)}. <a href="${esc(x.url)}">${esc(x.url)}</a></li>`).join('')}</ol>`;
+    });
+    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+      <head><meta charset="utf-8"><style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.5}</style></head><body>${body}</body></html>`;
+    const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `MUN-Report-${m.country.replace(/\W+/g, '-')}.doc`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+})();
+
+</script>
+</body>
+</html>
+
