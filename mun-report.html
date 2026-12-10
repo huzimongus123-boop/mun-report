@@ -1,0 +1,749 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUN Delegation Report Builder</title>
+<style>
+  :root { --ink:#1b2430; --muted:#5b6675; --line:#dfe3ea; --bg:#f6f7f9; --card:#fff; --accent:#1f4e79; --accent2:#0f2c47; --warn:#fff4dc; --warnink:#7a5200; --ok:#e9f5ee; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif; color:var(--ink); background:var(--bg); line-height:1.6; }
+  header { background:var(--accent2); color:#fff; padding:28px 20px; }
+  header h1 { margin:0; font-size:clamp(1.4rem,4vw,2rem); font-family: Georgia, "Times New Roman", serif; font-weight:600; }
+  header p { margin:6px 0 0; opacity:.85; max-width:720px; }
+  main { max-width:960px; margin:0 auto; padding:20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:22px; margin-bottom:20px; }
+  h2.step { font-size:1.1rem; margin:0 0 14px; color:var(--accent2); }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px 18px; }
+  .full { grid-column:1 / -1; }
+  label { display:block; font-weight:600; font-size:.92rem; margin-bottom:4px; }
+  label small { font-weight:400; color:var(--muted); }
+  input, textarea { width:100%; font:inherit; font-size:1rem; padding:10px 12px; border:1px solid #c6ccd6; border-radius:8px; background:#fff; color:var(--ink); }
+  input:focus, textarea:focus { outline:2px solid #9cc0e4; border-color:var(--accent); }
+  textarea { min-height:90px; resize:vertical; }
+  .hint { font-size:.82rem; color:var(--muted); margin-top:4px; }
+  .extra-row { display:grid; grid-template-columns:1fr 1.4fr auto; gap:8px; margin-bottom:8px; }
+  button { font:inherit; cursor:pointer; border-radius:8px; border:1px solid var(--accent); padding:10px 16px; background:#fff; color:var(--accent); font-weight:600; }
+  button:hover { background:#eef4fb; }
+  button.primary { background:var(--accent); color:#fff; }
+  button.primary:hover { background:var(--accent2); }
+  button.ghost { border-color:#c6ccd6; color:var(--muted); }
+  .actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:16px; }
+  .error { color:#a12622; font-weight:600; display:none; margin-top:10px; }
+  /* Loading */
+  #loading { position:fixed; inset:0; background:rgba(246,247,249,.94); display:none; align-items:center; justify-content:center; flex-direction:column; z-index:50; text-align:center; padding:20px; }
+  #loading.show { display:flex; }
+  .spinner { width:46px; height:46px; border:4px solid #d6e2ef; border-top-color:var(--accent); border-radius:50%; animation:spin 0.9s linear infinite; margin-bottom:18px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  #loadStep { font-weight:600; color:var(--accent2); }
+  /* Report */
+  #report { display:none; }
+  #report.show { display:block; }
+  .report-head { border-bottom:3px solid var(--accent2); padding-bottom:12px; margin-bottom:6px; }
+  .report-head h2 { font-family: Georgia, "Times New Roman", serif; margin:0 0 6px; font-size:1.5rem; color:var(--accent2); }
+  .meta { font-size:.92rem; color:var(--muted); display:grid; grid-template-columns:auto 1fr; gap:2px 12px; }
+  .meta b { color:var(--ink); }
+  .notice { background:var(--ok); border-left:4px solid #3c8b5c; padding:12px 14px; border-radius:6px; margin:16px 0; font-size:.94rem; }
+  .sec { border-top:1px solid var(--line); padding-top:16px; margin-top:16px; }
+  .sec-head { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  .sec h3 { margin:0; font-size:1.15rem; color:var(--accent2); font-family: Georgia, "Times New Roman", serif; }
+  .sec-num { color:var(--muted); font-weight:600; margin-right:6px; }
+  .flag { background:var(--warn); color:var(--warnink); border-radius:6px; padding:8px 12px; font-size:.9rem; margin:10px 0 0; border-left:4px solid #e0a92e; }
+  .sec p, .sec li { font-size:1rem; }
+  .sec ul { padding-left:20px; }
+  .sec li { margin-bottom:8px; }
+  .poi { background:#f8fafc; border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:10px; }
+  .poi .q { font-weight:600; margin:0 0 6px; }
+  .poi .a { margin:0; color:#33404f; }
+  .poi .a::before { content:"Defense: "; font-weight:600; color:var(--accent); }
+  .speech p { font-size:1.05rem; text-indent:0; }
+  .wc { font-size:.88rem; color:var(--muted); margin-top:8px; }
+  .wc.bad { color:#a12622; font-weight:600; }
+  .refs ol { padding-left:22px; }
+  .refs li { margin-bottom:8px; font-size:.95rem; }
+  .refs a { color:var(--accent); word-break:break-word; }
+  .copybtn { padding:5px 10px; font-size:.82rem; }
+  .copied { color:#3c8b5c; font-size:.85rem; margin-left:6px; display:none; }
+  .no-print-note { font-size:.85rem; color:var(--muted); }
+  @media (max-width:640px) {
+    .grid { grid-template-columns:1fr; }
+    .extra-row { grid-template-columns:1fr; }
+    .card { padding:16px; }
+    .actions button { flex:1 1 100%; }
+  }
+  @media print {
+    body { background:#fff; }
+    header, .no-print, #loading { display:none !important; }
+    main { padding:0; max-width:none; }
+    .card { border:none; padding:0; margin:0; }
+    #report { display:block !important; }
+    .copybtn { display:none !important; }
+    .sec, .poi, .notice, .flag { break-inside:avoid; }
+    a { color:#000; text-decoration:none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>MUN Delegation Report Builder</h1>
+  <p>Enter your conference details and receive a sourced briefing: stance, events, strengths, weaknesses, POIs with defenses, a 1:30 speech, and references.</p>
+</header>
+
+<main>
+  <form id="form" class="card no-print" novalidate>
+    <h2 class="step">1. Conference details</h2>
+    <div class="grid">
+      <div>
+        <label for="conference">Conference name <small>(optional)</small></label>
+        <input id="conference" name="conference" placeholder="e.g. BMUN 2027" autocomplete="off">
+      </div>
+      <div>
+        <label for="country">Delegation country <span style="color:#a12622">*</span></label>
+        <input id="country" name="country" placeholder="e.g. Kenya" autocomplete="off" required>
+      </div>
+      <div>
+        <label for="committee">Committee <span style="color:#a12622">*</span></label>
+        <input id="committee" name="committee" placeholder="e.g. Second Committee (Economic and Financial)" autocomplete="off" required>
+      </div>
+      <div>
+        <label for="topic">Agenda topic <span style="color:#a12622">*</span></label>
+        <input id="topic" name="topic" placeholder="e.g. Climate finance and loss and damage" autocomplete="off" required>
+      </div>
+      <div class="full">
+        <label for="notes">Position paper notes <small>(optional)</small></label>
+        <textarea id="notes" name="notes" placeholder="Paste key points from your position paper, instructions from your chair, or positions you must hold."></textarea>
+        <div class="hint">The more specific your notes, the more the report reflects your delegation's own line.</div>
+      </div>
+    </div>
+
+    <h2 class="step" style="margin-top:22px">2. Additional fields <small style="font-weight:400;color:var(--muted)">(optional)</small></h2>
+    <div id="extras"></div>
+    <button type="button" id="addExtra" class="ghost">+ Add a field</button>
+    <div class="hint">For example: Position (Chair, Co-chair), Session date, Bloc alignment, or Chair's name.</div>
+
+    <div class="actions">
+      <button type="submit" class="primary">Generate report</button>
+      <button type="button" id="reset" class="ghost">Clear form</button>
+    </div>
+    <div id="error" class="error" role="alert">Please fill in the country, committee and agenda topic.</div>
+  </form>
+
+  <section id="report" aria-live="polite"></section>
+</main>
+
+<div id="loading" role="status" aria-live="polite">
+  <div class="spinner"></div>
+  <div id="loadStep">Reading the agenda...</div>
+  <div class="hint" style="margin-top:8px">Assembling sourced sections. This takes a few seconds.</div>
+</div>
+
+<script>
+/* MUN Delegation Report engine.
+   Builds every section from a curated library of UN and official sources.
+   Citations are written as [[key]] and numbered by first appearance. */
+
+const ACCESSED = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+
+const SOURCES = {
+  charter: { title: 'Charter of the United Nations (1945)', publisher: 'United Nations', url: 'https://www.un.org/en/about-us/un-charter/full-text' },
+  paris: { title: 'Paris Agreement, FCCC/CP/2015/10/Add.1', publisher: 'UNFCCC (2015)', url: 'https://unfccc.int/process-and-meetings/the-paris-agreement' },
+  ipcc: { title: 'AR6 Synthesis Report: Summary for Policymakers', publisher: 'Intergovernmental Panel on Climate Change (2023)', url: 'https://www.ipcc.ch/report/ar6/syr/' },
+  ncqg: { title: 'COP29 outcomes: New collective quantified goal on climate finance', publisher: 'UNFCCC (2024)', url: 'https://unfccc.int/cop29' },
+  npt: { title: 'Treaty on the Non-Proliferation of Nuclear Weapons (1968)', publisher: 'UN Office for Disarmament Affairs', url: 'https://www.un.org/disarmament/' },
+  tpnw: { title: 'Treaty on the Prohibition of Nuclear Weapons, A/CONF.229/2017/8', publisher: 'United Nations (2017)', url: 'https://treaties.un.org/Pages/ViewDetails.aspx?src=TREATY&mtdsg_no=XXVI-9&chapter=26' },
+  res2231: { title: 'Security Council resolution 2231 (2015)', publisher: 'UN Security Council', url: 'https://undocs.org/S/RES/2231(2015)' },
+  sipri: { title: 'SIPRI Yearbook: Armaments, Disarmament and International Security', publisher: 'Stockholm International Peace Research Institute', url: 'https://www.sipri.org/yearbook' },
+  ga78: { title: 'Seizing the opportunities of safe, secure and trustworthy AI systems, A/RES/78/265', publisher: 'UN General Assembly (2024)', url: 'https://undocs.org/A/RES/78/265' },
+  pact: { title: 'Pact for the Future, A/RES/79/1 (incl. Global Digital Compact)', publisher: 'UN General Assembly (2024)', url: 'https://undocs.org/A/RES/79/1' },
+  undl: { title: 'UN Digital Library: resolutions and official documents', publisher: 'United Nations', url: 'https://digitallibrary.un.org/' }
+};
+
+/* Topic modules. Text fields may use {country} {committee} {topic} {conference} and [[source]] tags. */
+const MODULES = [
+  {
+    id: 'climate',
+    name: 'Climate finance',
+    keywords: ['climate', 'carbon', 'emission', 'warming', 'paris', 'finance', 'adaptation', 'energy', 'environment', 'loss and damage'],
+    stance: "{country} supports a finance-led response to climate change that keeps the Paris Agreement temperature goals within reach. Its position is that developed Parties must deliver the climate finance they have committed to under Article 9, and that support should be directed to both mitigation and adaptation on the basis of common but differentiated responsibilities [[paris]].",
+    events: [
+      "2015: The Paris Agreement was adopted on 12 December 2015, committing Parties to hold the rise in global average temperature well below 2°C and to pursue efforts toward 1.5°C [[paris]].",
+      "2016: The Paris Agreement entered into force on 4 November 2016 [[paris]].",
+      "2023: The IPCC Sixth Assessment Report Synthesis concluded that human influence has unequivocally warmed the climate and that deep, rapid emissions cuts this decade are needed to keep 1.5°C within reach [[ipcc]].",
+      "2024: COP29 in Baku set a New Collective Quantified Goal of at least US$300 billion per year by 2035 from developed countries, within an aspiration of US$1.3 trillion from all sources [[ncqg]]."
+    ],
+    strengths: [
+      "Article 9 of the Paris Agreement states that developed country Parties shall provide financial resources to assist developing countries, giving your position a treaty basis [[paris]].",
+      "The principle of common but differentiated responsibilities and respective capabilities lets your delegation argue for support without asking for charity [[paris]].",
+      "The IPCC documents rising adaptation needs, which strengthens the case for finance directed to the countries most exposed to climate losses [[ipcc]].",
+      "The 2024 NCQG is a recent consensus figure, so it can be cited as an agreed baseline rather than a new demand [[ncqg]]."
+    ],
+    weaknesses: [
+      "The US$300 billion figure is a minimum that includes contributions from more sources than public budgets, which opponents may describe as diluting accountability [[ncqg]].",
+      "A position centred on finance from others invites the question of what your own delegation is doing on domestic mitigation. Prepare your national targets before the session [[paris]].",
+      "Some donors argue that the list of contributors should be broadened to include emerging economies. Expect pressure on this point and decide in advance how far you will move [[paris]].",
+      "The IPCC calls for sharp emissions reductions this decade. A delegation that asks for finance without accepting faster cuts will be seen as inconsistent [[ipcc]]."
+    ],
+    poi: [
+      { q: "If Article 9 places the obligation on developed countries, what is your own delegation's contribution to the global effort?", a: "Point to your domestic emissions targets and adaptation plans in your national contribution. Then invite the questioner to compare per-capita emissions and national capacity, which are the factors the principle of common but differentiated responsibilities is built on [[paris]]." },
+      { q: "The US$300 billion goal is a minimum, and some donors have already missed earlier targets. Why should this committee endorse it?", a: "Shortfalls argue for stronger transparency and delivery, not for abandoning a goal agreed by consensus. Call for regular reporting against the NCQG baseline [[ncqg]]." },
+      { q: "Is climate finance a substitute for emissions cuts, or do you accept that money cannot buy time?", a: "Finance and mitigation are complementary. The IPCC finds that near-term cuts are essential, and adaptation finance protects people from losses that will occur regardless of mitigation success [[ipcc]]." },
+      { q: "How does your delegation's support for fossil-fuel industries at home square with the Paris temperature goal?", a: "Acknowledge the transition challenge openly. Propose a just-transition timeline with finance attached, rather than an immediate exit, and commit to reporting progress against it." }
+    ],
+    speech: {
+      open: "Honourable Chair, distinguished delegates, the delegation of {country} welcomes the opportunity to address the {committee} on {topic}.",
+      body: [
+        "Our position is simple: ambition on emissions cannot be separated from finance.",
+        "The Paris Agreement recognised this in Article 9, which places the obligation to provide financial resources on developed countries.",
+        "The Agreement also rests on common but differentiated responsibilities and respective capabilities, a principle that gives every nation a fair basis for shared action.",
+        "At COP29, Parties agreed a new collective goal of at least three hundred billion dollars a year by 2035. That figure is a floor, not a ceiling, and it must be delivered in full and on time.",
+        "Our delegation therefore urges three measures. First, transparent reporting on every commitment made. Second, a balanced share of adaptation finance for the countries least able to absorb climate losses. Third, a clear link between finance and each nation's updated climate plan.",
+        "The science is unambiguous. The IPCC has confirmed that near-term deep emissions cuts are required, and that adaptation cannot wait."
+      ],
+      close: "Honourable Chair, {country} stands ready to contribute to a compromise that is credible, equitable, and implementable. We look forward to the committee's support. Thank you."
+    }
+  },
+  {
+    id: 'nuclear',
+    name: 'Nuclear disarmament and non-proliferation',
+    keywords: ['nuclear', 'npt', 'disarmament', 'weapon', 'proliferation', 'arms', 'missile', 'deterrence', 'fissile'],
+    stance: "{country} supports a strengthened non-proliferation and disarmament regime built on the Treaty on the Non-Proliferation of Nuclear Weapons, with verifiable, step-by-step reductions and no expansion of nuclear arsenals [[npt]].",
+    events: [
+      "1968: The NPT was opened for signature, and it entered into force in 1970. Article VI commits all Parties to pursue negotiations on nuclear disarmament [[npt]].",
+      "2015: Security Council resolution 2231 endorsed the Joint Comprehensive Plan of Action on Iran's nuclear programme [[res2231]].",
+      "2017: The Treaty on the Prohibition of Nuclear Weapons was adopted by a UN conference, and it entered into force in January 2021 [[tpnw]].",
+      "2024: The SIPRI Yearbook reports that all nuclear-armed states are modernising their arsenals, which raises the stakes for verification and restraint [[sipri]]."
+    ],
+    strengths: [
+      "Article VI of the NPT obliges every Party to pursue disarmament in good faith, a binding legal commitment that your delegation can quote directly [[npt]].",
+      "IAEA safeguards provide a technical, neutral verification system that protects states which have renounced nuclear weapons [[npt]].",
+      "Resolution 2231 shows that verified, multilateral arrangements can be endorsed by the Security Council, which supports a verification-first approach [[res2231]].",
+      "The TPNW gives states a clear normative path, and your delegation can argue that it complements rather than replaces the NPT [[tpnw]]."
+    ],
+    weaknesses: [
+      "Nuclear-armed states and their allies have not joined the TPNW and argue that it bypasses the NPT and does not bind non-signatories [[tpnw]].",
+      "Delegations under extended deterrence arrangements may be asked how a disarmament commitment fits with reliance on nuclear protection [[npt]].",
+      "The 2018 withdrawal from the JCPOA showed how fragile verified arrangements can be when one party exits, which opponents may use against long-term agreements [[res2231]].",
+      "Verification depends on state cooperation. Your delegation must be ready to accept inspection of its own facilities if it asks others to do the same [[npt]]."
+    ],
+    poi: [
+      { q: "After more than five decades, the NPT has not delivered full disarmament. Why should your delegation still rely on it?", a: "Acknowledge the slow pace, then argue that the NPT remains the regime's cornerstone and that its Article VI commitment is still binding. Progress depends on steps, not on abandoning the framework [[npt]]." },
+      { q: "Does your security depend on extended nuclear deterrence, and is that compatible with a disarmament commitment?", a: "Separate the two issues. Support negative security assurances and transparency on doctrine, and argue that security guarantees should be reduced as verified steps are taken [[npt]]." },
+      { q: "Who verifies compliance when a state withdraws from an agreement, as occurred with the JCPOA?", a: "Name the IAEA and the Security Council as the verification and response mechanisms. Argue for agreements that include clear review and reporting provisions [[res2231]]." },
+      { q: "Is your delegation prepared to accept intrusive inspection of its own nuclear or dual-use facilities?", a: "Yes, under the existing safeguards framework. Offer to be the first to accept an enhanced transparency measure, if the committee adopts one." }
+    ],
+    speech: {
+      open: "Honourable Chair, distinguished delegates, the delegation of {country} thanks you for the floor on {topic}.",
+      body: [
+        "Our commitment to a world free of nuclear weapons is rooted in law, not sentiment.",
+        "Article VI of the Non-Proliferation Treaty obliges every party to pursue negotiations in good faith toward nuclear disarmament. That obligation is binding, and it is long overdue.",
+        "Non-proliferation and disarmament are two halves of one bargain. Stronger verification through IAEA safeguards protects every state that has renounced these weapons.",
+        "We also note the Treaty on the Prohibition of Nuclear Weapons, which gives states a clear normative path, and we urge all nuclear-armed states to engage with it constructively.",
+        "Our delegation therefore proposes three steps. First, a verified freeze on the production of fissile material for weapons. Second, transparency on arsenal size and doctrine. Third, reaffirmed negative security assurances for non-nuclear states.",
+        "Progress will not be instant. But every verified step reduces the risk that a regional dispute becomes a catastrophe.",
+        "The humanitarian and environmental costs of any nuclear use would be borne by every nation, including those that never possessed a single warhead."
+      ],
+      close: "Honourable Chair, {country} asks this committee to choose verification over rhetoric, and progress over paralysis. Thank you."
+    }
+  },
+  {
+    id: 'ai',
+    name: 'Artificial intelligence governance',
+    keywords: ['ai', 'artificial intelligence', 'digital', 'algorithm', 'cyber', 'technology', 'data', 'machine', 'internet', 'automation'],
+    stance: "{country} supports a risk-based, inclusive international framework for artificial intelligence, anchored in the UN system. The framework should promote safe, secure and trustworthy AI, protect human rights, and close the digital divide between states [[ga78]].",
+    events: [
+      "2024 (March): The General Assembly adopted resolution A/RES/78/265 on seizing the opportunities of safe, secure and trustworthy AI systems for sustainable development [[ga78]].",
+      "2024 (September): Member States adopted the Pact for the Future, which annexes a Global Digital Compact on digital inclusion, data governance and human rights online [[pact]].",
+      "2024: The Global Digital Compact committed states to closing digital divides, including in access to AI capacity and skills [[pact]].",
+      "Ongoing: Member States continue to debate whether AI risk should be governed through binding rules, voluntary standards, or a mix of both. Check the latest UN Digital Library records before the session [[undl]]."
+    ],
+    strengths: [
+      "Article 1(3) of the UN Charter commits the Organization to promoting human rights, and that commitment applies in digital environments [[charter]].",
+      "A/RES/78/265 recognises that AI benefits should reach all countries, which supports a demand for technical assistance and capacity building [[ga78]].",
+      "The Pact for the Future gives Member States agreed language on digital inclusion that your delegation can cite as a shared baseline [[pact]].",
+      "Cross-border risks mean that national rules alone cannot protect citizens, which is a strong argument for multilateral standards [[pact]]."
+    ],
+    weaknesses: [
+      "Some states argue that binding international rules would slow innovation and limit national sovereignty over technology policy [[charter]].",
+      "Your delegation may be challenged if its own AI capacity is limited, since opponents can describe a call for assistance as a call for dependence [[ga78]].",
+      "Military applications of AI, including autonomous weapons, remain contested. A silence on this question can weaken your credibility on human rights [[undl]].",
+      "Non-binding instruments are often criticised as weak. Be ready to explain what enforcement or review mechanism your position supports [[pact]]."
+    ],
+    poi: [
+      { q: "If the General Assembly resolution is non-binding, why should this committee treat it as a meaningful commitment?", a: "Argue that consensus texts shape state practice and that the resolution gives a shared vocabulary for testing and transparency. Propose a reporting mechanism to make it operational [[ga78]]." },
+      { q: "How can a delegation that lacks domestic AI capacity credibly speak for the rights of its citizens?", a: "Capacity gaps are the reason for international cooperation. Argue that inclusion in standard-setting is the remedy for dependence, and cite the Global Digital Compact's commitment to closing divides [[pact]]." },
+      { q: "Should autonomous weapons be excluded from any AI framework, and does your delegation support that exclusion?", a: "State your current position clearly. If your government has issued a statement on this, cite it. If not, say that human control over the use of force should be preserved, and that the matter needs its own forum [[undl]]." },
+      { q: "Isn't a risk-based approach just a way to avoid binding rules for powerful companies?", a: "Explain that risk-based rules set the strictest obligations for the highest-risk uses, and that enforceable transparency and testing requirements can be added to that structure [[ga78]]." }
+    ],
+    speech: {
+      open: "Honourable Chair, distinguished delegates, the delegation of {country} thanks you for the floor on {topic}.",
+      body: [
+        "Artificial intelligence offers real gains in health, education, and productivity. It also presents risks to human rights, security, and the stability of labour markets.",
+        "Our position is that governance must be inclusive, risk-based, and anchored in the United Nations.",
+        "General Assembly resolution 78/265 recognised that AI systems must be safe, secure, and trustworthy, and that their benefits should reach all countries. We build on that consensus.",
+        "The Pact for the Future extended that logic through the Global Digital Compact, which commits Member States to close digital divides and to protect human rights online.",
+        "Our delegation therefore urges three priorities. First, shared standards for transparency and testing of high-risk systems. Second, technical assistance so that developing countries can take part as designers, not only as consumers. Third, international human rights law applied fully in digital environments.",
+        "No single state can regulate a technology that crosses every border. Cooperation is therefore not optional.",
+        "Our delegation also stresses that rules must be written with civil society and the private sector at the table."
+      ],
+      close: "Honourable Chair, {country} is prepared to negotiate in good faith, and to accept commitments that are practical, verifiable, and respectful of national sovereignty. Thank you."
+    }
+  }
+];
+
+/* Fallback when no topic module matches. Every section is flagged for verification. */
+const GENERIC = {
+  id: 'generic',
+  name: 'General agenda item',
+  stance: "{country} supports a constructive, multilateral resolution of {topic} that respects sovereign equality and the principles of the Charter of the United Nations [[charter]]. Confirm this against your government's most recent official statement before the session.",
+  events: [
+    "1945: The Charter of the United Nations was signed in San Francisco, establishing the framework for collective action on peace, security and human rights [[charter]].",
+    "Recent practice: Find the latest resolutions on {topic} in the relevant committee, using the UN Digital Library, and note the vote history [[undl]].",
+    "National record: Pull your government's most recent statements to the UN on {topic}. These are the strongest evidence of your current position [[undl]]."
+  ],
+  strengths: [
+    "The Charter gives a neutral legal basis for any proposal on {topic}, since it commits Members to peaceful settlement and cooperation [[charter]].",
+    "Your delegation's notes can be turned into sourced arguments. Each claim must be matched to a UN document or official statement before you use it in committee."
+  ],
+  weaknesses: [
+    "The built-in library has no dedicated module for {topic}, so the sources here are general. Opponents may quote recent resolutions that you have not yet read [[undl]].",
+    "A position that rests on national interest alone will be challenged. Link it explicitly to shared objectives in the Charter [[charter]].",
+    "Without verified statistics, your claims can be easily challenged. Replace any figure you cannot cite with a qualitative argument."
+  ],
+  poi: [
+    { q: "What evidence supports your delegation's claim that its approach to {topic} will work in practice?", a: "Cite the most recent UN or government data you have. If nothing is verified, concede the point and pivot to the mechanism you propose for monitoring results." },
+    { q: "How does your position protect the rights of the people most affected by {topic}?", a: "Name the affected group explicitly and point to the specific safeguard in your draft resolution or working paper." },
+    { q: "Would your delegation accept an independent review of its proposal?", a: "Yes, under conditions you can state: scope, timeline, and the body that reports the results." },
+    { q: "Isn't your position simply a restatement of national interest?", a: "Acknowledge the national interest openly, then show where it aligns with shared objectives under the Charter [[charter]]." }
+  ],
+  speech: {
+    open: "Honourable Chair, distinguished delegates, the delegation of {country} thanks you for the floor on {topic}.",
+    body: [
+      "Our position is grounded in the Charter of the United Nations, in the principle of sovereign equality, and in a firm commitment to multilateral solutions.",
+      "We recognise that {topic} affects every region, and that no delegation can address it alone.",
+      "Our delegation therefore urges three priorities. First, clear and measurable objectives that every party can monitor. Second, support for those least able to implement commitments without assistance. Third, transparent reporting so that progress can be verified.",
+      "We have listened carefully to the concerns raised in this room, and we have sought to reflect them in our approach.",
+      "Our delegation is prepared to accept reasonable compromise, provided that the final outcome is practical and implementable.",
+      "Our delegation believes that a clear mandate, adequate resources, and a realistic timetable are the foundations of any durable outcome.",
+      "We will therefore engage in good faith with amendments that strengthen implementation.",
+      "The credibility of this committee depends on whether its decisions are carried out. That is the standard we ask all delegations to apply."
+    ],
+    close: "Honourable Chair, {country} looks forward to constructive engagement with all delegations. Thank you."
+  }
+};
+
+function fillTpl(text, input) {
+  const conf = input.conference || 'the conference';
+  return text
+    .replace(/\{country\}/g, input.country)
+    .replace(/\{committee\}/g, input.committee)
+    .replace(/\{topic\}/g, input.topic)
+    .replace(/\{conference\}/g, conf);
+}
+
+function pickModule(input) {
+  const hay = (input.topic + ' ' + input.committee + ' ' + (input.notes || '')).toLowerCase();
+  let best = null, bestScore = 0;
+  for (const m of MODULES) {
+    const score = m.keywords.reduce((s, k) => s + (hay.includes(k) ? 1 : 0), 0);
+    if (score > bestScore) { best = m; bestScore = score; }
+  }
+  return best || GENERIC;
+}
+
+function generateReport(input) {
+  const mod = pickModule(input);
+  const generic = mod.id === 'generic';
+  const ctx = { map: new Map() };
+  // Replace [[key]] tags with numbers, in order of first appearance.
+  const cite = (t) => fillTpl(t, input).replace(/\[\[(\w+)\]\]/g, (_, k) => {
+    if (!SOURCES[k]) return '';
+    if (!ctx.map.has(k)) ctx.map.set(k, ctx.map.size + 1);
+    return '[' + ctx.map.get(k) + ']';
+  });
+
+  const extras = (input.extras || []).filter(e => e.k && e.v);
+  const notesLine = input.notes ? `Your position paper notes: ${input.notes}` : null;
+
+  const sections = [];
+
+  // 1. Stance
+  const stanceParas = [cite(mod.stance)];
+  if (notesLine) stanceParas.push(notesLine);
+  if (extras.length) stanceParas.push('Additional context: ' + extras.map(e => `${e.k}: ${e.v}`).join('; ') + '.');
+  sections.push({
+    title: 'Delegation stance', paras: stanceParas,
+    flag: generic
+      ? 'Limited sources: no topic module matched this agenda. Verify the stance against your government\u2019s latest official statement.'
+      : 'Country-specific positions are not in the library. Confirm this stance against your government\u2019s latest statement to the UN.'
+  });
+
+  // 2. Events
+  sections.push({ title: 'Related events', bullets: mod.events.map(cite), flag: generic ? 'Limited sources: check the latest records in the UN Digital Library.' : null });
+
+  // 3. Strengths
+  const strengths = mod.strengths.map(cite);
+  if (input.notes) strengths.push('Build from your notes: convert each point in your position paper into a claim with a UN or official source before using it.');
+  sections.push({ title: 'Strengths', bullets: strengths, flag: null });
+
+  // 4. Weaknesses
+  sections.push({ title: 'Weaknesses and vulnerabilities', bullets: mod.weaknesses.map(cite), flag: null });
+
+  // 5. POIs
+  sections.push({ title: 'Strong points of information', pois: mod.poi.map(p => ({ q: cite(p.q), a: cite(p.a) })), flag: null });
+
+  // 6. Speech
+  const sp = mod.speech;
+  const speechParts = [sp.open, ...sp.body, sp.close].map(t => fillTpl(t, input));
+  const speechText = speechParts.join(' ');
+  const wordCount = speechText.split(/\s+/).filter(Boolean).length;
+  sections.push({ title: 'Draft speech (about 1 minute 30 seconds)', speechParas: speechParts, wordCount, flag: null });
+
+  // 7. Sources
+  const refs = [...ctx.map.entries()].sort((a, b) => a[1] - b[1]).map(([k, n]) => ({ n, ...SOURCES[k] }));
+  sections.push({ title: 'Sources', refs, flag: null });
+
+  return {
+    meta: {
+      conference: input.conference || '', country: input.country, committee: input.committee, topic: input.topic,
+      moduleName: mod.name, generic, accessed: ACCESSED, extras,
+      generated: new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+    },
+    sections
+  };
+}
+
+if (typeof module !== 'undefined') module.exports = { generateReport, MODULES, GENERIC, SOURCES };
+
+</script>
+<script>
+/* Live news via the GDELT DOC 2.0 API (free, no key, CORS open).
+   Adds recent English-language headlines to "Related events" and to Sources.
+   Never throws: on any failure the report still renders with a clear note. */
+
+const LIVE_CACHE_KEY = 'mun-live-cache-v1';
+const LIVE_TTL = 6 * 3600 * 1000;
+const GDELT = 'https://api.gdeltproject.org/api/v2/doc/doc';
+const STOP = new Set(('the and for with from that this into over under about their within across after before between among toward towards its our will shall must should could would have has been being are was were what which when where how why not any all can per')
+  .split(' '));
+let lastGdeltCall = 0;
+
+function liveEsc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/* Build a short keyword query from the agenda topic. */
+function liveQueryFor(input) {
+  const words = (input.topic || '').toLowerCase().replace(/[^a-z0-9\s-]/g, ' ').split(/\s+/)
+    .filter(w => w.length > 3 && !STOP.has(w));
+  const terms = [...new Set(words)].slice(0, 2);
+  return terms.length ? terms.join(' ') + ' sourcelang:english' : null;
+}
+
+function cacheRead(q) {
+  try {
+    const c = JSON.parse(localStorage.getItem(LIVE_CACHE_KEY) || '{}');
+    const e = c[q];
+    if (e && Date.now() - e.t < LIVE_TTL) return e;
+  } catch (e) {}
+  return null;
+}
+function cacheWrite(q, items) {
+  try {
+    const c = JSON.parse(localStorage.getItem(LIVE_CACHE_KEY) || '{}');
+    c[q] = { t: Date.now(), d: items };
+    localStorage.setItem(LIVE_CACHE_KEY, JSON.stringify(c));
+  } catch (e) {}
+}
+
+/* GDELT dates look like 20261208T120000Z */
+function gdeltDate(s) {
+  const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})/.exec(s || '');
+  if (!m) return '';
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } }
+
+async function fetchLiveNews(input) {
+  const q = liveQueryFor(input);
+  if (!q) return { status: 'skipped' };
+
+  const hit = cacheRead(q);
+  if (hit) return { status: 'ok', items: hit.d, query: q, at: new Date(hit.t), cached: true };
+
+  const url = GDELT + '?query=' + encodeURIComponent(q) +
+    '&mode=ArtList&format=json&maxrecords=8&sort=DateDesc&timespan=6months';
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    // GDELT asks for at most one request every 5 seconds.
+    const wait = Math.max(0, 5500 - (Date.now() - lastGdeltCall));
+    if (wait) await new Promise(r => setTimeout(r, wait));
+    lastGdeltCall = Date.now();
+
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 12000);
+    try {
+      const res = await fetch(url, { signal: ctrl.signal });
+      const text = await res.text();
+      if (res.status === 429 && attempt === 0) continue; // back off, then retry once
+      if (!res.ok) return { status: 'error', code: res.status, query: q };
+      let data;
+      try { data = JSON.parse(text); } catch (e) { return { status: 'error', code: 'bad response', query: q }; }
+      const items = (data.articles || []).filter(a => a.url && a.title).slice(0, 5).map(a => ({
+        title: a.title, url: a.url, domain: a.domain || hostOf(a.url), date: gdeltDate(a.seendate)
+      }));
+      if (!items.length) return { status: 'empty', query: q };
+      cacheWrite(q, items);
+      return { status: 'ok', items, query: q, at: new Date(), cached: false };
+    } catch (e) {
+      return { status: 'error', code: e.name === 'AbortError' ? 'timed out' : 'network error', query: q };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return { status: 'error', code: 429, query: q };
+}
+
+/* Attach live headlines to the report: events section plus numbered Sources entries. */
+function attachLive(report, live) {
+  report.meta.live = live;
+  const events = report.sections[1];
+  const refsSection = report.sections[6];
+  events.live = live;
+  if (live.status === 'ok') {
+    let n = Math.max(0, ...refsSection.refs.map(r => r.n));
+    live.items.forEach(it => {
+      it.n = ++n;
+      refsSection.refs.push({ n: it.n, publisher: it.domain + ' (GDELT news index)', title: it.title, url: it.url, date: it.date });
+    });
+  }
+}
+
+function liveDateStamp(live) {
+  return live.at ? live.at.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+}
+
+/* HTML block for the Related events section (screen and Word). */
+function renderLive(live) {
+  if (!live || live.status === 'skipped') return '';
+  if (live.status === 'ok') {
+    return `<div class="live">
+      <p><b>Live headlines</b> from the GDELT news index, retrieved ${liveEsc(liveDateStamp(live))}${live.cached ? ' (cached)' : ''}. Query: <i>${liveEsc(live.query.replace(' sourcelang:english', ''))}</i>.</p>
+      <ol>${live.items.map(it => `<li><a href="${liveEsc(it.url)}" target="_blank" rel="noopener noreferrer">${liveEsc(it.title)}</a> <span style="color:#5b6675">(${liveEsc(it.domain)}${it.date ? ', ' + liveEsc(it.date) : ''})</span> [${it.n}]</li>`).join('')}</ol>
+      <div class="flag"><b>Verify:</b> headlines are matched by keyword, not checked for relevance. Open each one and confirm it bears on your agenda before citing it.</div>
+    </div>`;
+  }
+  const msg = live.status === 'empty'
+    ? `No recent English-language articles matched "${live.query.replace(' sourcelang:english', '')}". Try broader terms in the agenda topic, or search news manually.`
+    : `Live headlines could not be loaded (${liveEsc(live.code)}). GDELT limits requests, so try again in a minute. The static events above still apply.`;
+  return `<div class="flag"><b>Live news unavailable:</b> ${msg}</div>`;
+}
+
+/* Plain-text version for copy and PDF-by-print. */
+function liveText(live) {
+  if (!live || live.status !== 'ok') return '';
+  return 'Live headlines (GDELT, retrieved ' + liveDateStamp(live) + '):\n' +
+    live.items.map(it => `- ${it.title} (${it.domain}${it.date ? ', ' + it.date : ''}) [${it.n}] ${it.url}`).join('\n') +
+    '\nVerify each headline for relevance before citing.';
+}
+
+</script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const form = $('form');
+  let current = null;
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /* Additional fields */
+  function addExtra(k = '', v = '') {
+    const row = document.createElement('div');
+    row.className = 'extra-row';
+    row.innerHTML = `<input aria-label="Field name" placeholder="Field name" value="${esc(k)}">
+      <input aria-label="Field value" placeholder="Value" value="${esc(v)}">
+      <button type="button" class="ghost" aria-label="Remove field">Remove</button>`;
+    row.querySelector('button').onclick = () => row.remove();
+    $('extras').appendChild(row);
+  }
+  $('addExtra').onclick = () => addExtra();
+
+  function readInput() {
+    const val = (id) => $(id).value.trim();
+    const extras = [...$('extras').querySelectorAll('.extra-row')].map(r => {
+      const [a, b] = r.querySelectorAll('input');
+      return { k: a.value.trim(), v: b.value.trim() };
+    });
+    return { conference: val('conference'), country: val('country'), committee: val('committee'), topic: val('topic'), notes: val('notes'), extras };
+  }
+
+  /* Save/restore so a refresh does not lose the form */
+  const KEY = 'mun-report-form';
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(readInput())); } catch (e) {} }
+  function restore() {
+    try {
+      const d = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (!d) return;
+      ['conference', 'country', 'committee', 'topic', 'notes'].forEach(k => $(k).value = d[k] || '');
+      (d.extras || []).forEach(e => addExtra(e.k, e.v));
+    } catch (e) {}
+  }
+  form.addEventListener('input', save);
+  restore();
+
+  $('reset').onclick = () => {
+    form.reset(); $('extras').innerHTML = ''; localStorage.removeItem(KEY);
+    $('report').classList.remove('show'); $('report').innerHTML = ''; current = null;
+  };
+
+  /* Submit with loading state */
+  const steps = ['Reading the agenda...', 'Matching the topic to UN sources...', 'Drafting stance and events...', 'Writing POIs and defenses...', 'Timing the 1:30 speech...', 'Formatting references...'];
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = readInput();
+    const ok = input.country && input.committee && input.topic;
+    $('error').style.display = ok ? 'none' : 'block';
+    if (!ok) { (input.country ? (input.committee ? $('topic') : $('committee')) : $('country')).focus(); return; }
+    save();
+    const loading = $('loading');
+    loading.classList.add('show');
+    let i = 0;
+    $('loadStep').textContent = steps[0];
+    const timer = setInterval(() => { i = (i + 1) % steps.length; $('loadStep').textContent = steps[i]; }, 450);
+    const built = generateReport(input);
+    Promise.all([fetchLiveNews(input), new Promise(r => setTimeout(r, 2600))]).then(([live]) => {
+      clearInterval(timer);
+      attachLive(built, live);
+      current = built;
+      render(current);
+      loading.classList.remove('show');
+      $('report').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+
+  /* Rendering */
+  function sectionText(s) {
+    if (s.paras) return s.paras.join('\n\n');
+    if (s.bullets) return s.bullets.map(b => '- ' + b).join('\n') + (s.live ? '\n\n' + liveText(s.live) : '');
+    if (s.pois) return s.pois.map((p, i) => `POI ${i + 1}: ${p.q}\nDefense: ${p.a}`).join('\n\n');
+    if (s.speechParas) return s.speechParas.join('\n\n');
+    if (s.refs) return s.refs.map(r => `[${r.n}] ${r.publisher}. ${r.title}. ${r.url}`).join('\n');
+    return '';
+  }
+
+  function render(r) {
+    const m = r.meta;
+    const flagged = r.sections.filter(s => s.flag).length;
+    const extrasHtml = m.extras.map(e => `<div><b>${esc(e.k)}:</b></div><div>${esc(e.v)}</div>`).join('');
+    let html = `
+      <div class="card">
+        <div class="report-head">
+          <h2>Delegation Report: ${esc(m.country)}</h2>
+          <div class="meta">
+            ${m.conference ? `<b>Conference</b><div>${esc(m.conference)}</div>` : ''}
+            <b>Committee</b><div>${esc(m.committee)}</div>
+            <b>Agenda topic</b><div>${esc(m.topic)}</div>
+            ${extrasHtml}
+            <b>Generated</b><div>${esc(m.generated)}</div>
+          </div>
+        </div>
+        <div class="notice">
+          <b>Sources accessed: ${esc(m.accessed)}.</b>
+          Reference list compiled from a curated library of UN resolutions, treaties, official reports and think-tank data. Links are to official pages but were not re-read on this date: open each one and confirm any figure against the live document before citing it in committee.
+          ${flagged ? `<br><br><b>Verification flags:</b> ${flagged} section(s) carry a yellow flag. Check those before relying on them.` : ''}
+          ${m.generic ? '<br><br><b>Limited sources:</b> no dedicated topic module matched this agenda. Treat every section as a starting point and verify it.' : ''}
+        </div>`;
+
+    r.sections.forEach((s, idx) => {
+      const n = idx + 1;
+      let body = '';
+      if (s.paras) body = s.paras.map(p => `<p>${esc(p)}</p>`).join('');
+      if (s.bullets) body = `<ul>${s.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>`;
+      if (s.live) body += renderLive(s.live);
+      if (s.pois) body = s.pois.map((p, i) => `<div class="poi"><p class="q">POI ${i + 1}: ${esc(p.q)}</p><p class="a">${esc(p.a)}</p></div>`).join('');
+      if (s.speechParas) {
+        body = `<div class="speech">${s.speechParas.map(p => `<p>${esc(p)}</p>`).join('')}</div>
+          <div class="wc ${s.wordCount < 200 || s.wordCount > 230 ? 'bad' : ''}">${s.wordCount} words. At a measured pace of about 150 words per minute this runs about 1 minute 30 seconds. Target: 200 to 230 words.</div>`;
+      }
+      if (s.refs) {
+        body = `<div class="refs"><ol>${s.refs.map(x => `<li>${esc(x.publisher)}. <i>${esc(x.title)}</i>. Compiled ${esc(m.accessed)}. <a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.url)}</a></li>`).join('')}</ol>
+          ${s.refs.length ? '' : '<p>No sources were cited.</p>'}</div>`;
+      }
+      html += `
+        <div class="sec" data-idx="${idx}">
+          <div class="sec-head">
+            <h3><span class="sec-num">${n}.</span>${esc(s.title)}</h3>
+            <button type="button" class="copybtn ghost" data-copy="${idx}">Copy section</button>
+            <span class="copied" id="copied-${idx}">Copied</span>
+          </div>
+          ${s.flag ? `<div class="flag"><b>Verify:</b> ${esc(s.flag)}</div>` : ''}
+          ${body}
+        </div>`;
+    });
+
+    html += `
+        <div class="actions no-print" style="margin-top:22px;border-top:1px solid var(--line);padding-top:16px">
+          <button type="button" class="primary" id="copyAll">Copy full report</button>
+          <button type="button" id="pdf">Download PDF</button>
+          <button type="button" id="word">Download Word (.doc)</button>
+        </div>
+        <p class="no-print-note">PDF: choose "Save as PDF" as the destination in the print dialog.</p>
+      </div>`;
+
+    $('report').innerHTML = html;
+    $('report').classList.add('show');
+
+    $('report').querySelectorAll('[data-copy]').forEach(b => b.onclick = () => {
+      const idx = b.dataset.copy;
+      const s = r.sections[idx];
+      copy(`${s.title}\n\n${sectionText(s)}`).then(() => flash('copied-' + idx));
+    });
+    $('copyAll').onclick = () => copy(plainReport(r)).then(() => { $('copyAll').textContent = 'Copied'; setTimeout(() => $('copyAll').textContent = 'Copy full report', 1500); });
+    $('pdf').onclick = () => window.print();
+    $('word').onclick = () => downloadWord(r);
+  }
+
+  function plainReport(r) {
+    const m = r.meta;
+    const head = [`DELEGATION REPORT: ${m.country}`, m.conference && `Conference: ${m.conference}`, `Committee: ${m.committee}`, `Agenda topic: ${m.topic}`, ...m.extras.map(e => `${e.k}: ${e.v}`), `Sources accessed: ${m.accessed}`].filter(Boolean).join('\n');
+    return head + '\n\n' + r.sections.map((s, i) => `${i + 1}. ${s.title.toUpperCase()}\n${s.flag ? '[VERIFY] ' + s.flag + '\n' : ''}${sectionText(s)}`).join('\n\n');
+  }
+
+  function copy(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+    document.execCommand('copy'); t.remove(); return Promise.resolve();
+  }
+  function flash(id) { const el = $(id); el.style.display = 'inline'; setTimeout(() => el.style.display = 'none', 1400); }
+
+  function downloadWord(r) {
+    const m = r.meta;
+    let body = `<h1 style="font-family:Georgia;font-size:20pt">Delegation Report: ${esc(m.country)}</h1>
+      <p><b>Conference:</b> ${esc(m.conference || '-')}<br><b>Committee:</b> ${esc(m.committee)}<br><b>Agenda topic:</b> ${esc(m.topic)}<br>${m.extras.map(e => `<b>${esc(e.k)}:</b> ${esc(e.v)}<br>`).join('')}<b>Sources accessed:</b> ${esc(m.accessed)}</p>
+      <p style="border:1px solid #888;padding:8px"><b>Note:</b> Built from a curated library of UN and official sources. Verify flagged sections and confirm figures against live documents before citing.</p>`;
+    r.sections.forEach((s, i) => {
+      body += `<h2 style="font-family:Georgia;color:#0f2c47">${i + 1}. ${esc(s.title)}</h2>`;
+      if (s.flag) body += `<p style="background:#fff4dc;padding:6px"><b>Verify:</b> ${esc(s.flag)}</p>`;
+      if (s.paras) body += s.paras.map(p => `<p>${esc(p)}</p>`).join('');
+      if (s.bullets) body += `<ul>${s.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>`;
+      if (s.live) body += renderLive(s.live);
+      if (s.pois) body += s.pois.map((p, k) => `<p><b>POI ${k + 1}:</b> ${esc(p.q)}<br><b>Defense:</b> ${esc(p.a)}</p>`).join('');
+      if (s.speechParas) body += s.speechParas.map(p => `<p>${esc(p)}</p>`).join('') + `<p><i>${s.wordCount} words</i></p>`;
+      if (s.refs) body += `<ol>${s.refs.map(x => `<li>${esc(x.publisher)}. <i>${esc(x.title)}</i>. Compiled ${esc(m.accessed)}. <a href="${esc(x.url)}">${esc(x.url)}</a></li>`).join('')}</ol>`;
+    });
+    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+      <head><meta charset="utf-8"><style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.5}</style></head><body>${body}</body></html>`;
+    const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `MUN-Report-${m.country.replace(/\W+/g, '-')}.doc`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+})();
+
+</script>
+</body>
+</html>
+
